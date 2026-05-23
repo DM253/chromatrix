@@ -1,0 +1,416 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>chromatrix compositor</title>
+    <style>
+        /* --- The Braun Functionalist Palette --- */
+        :root {
+            --braun-housing: #e2e2e7;
+            --braun-panel: #bcbcc2;
+            --braun-dial: #1c1c1e;
+            --braun-graphite: #2d2d30;
+            --braun-accent: #ff4500;
+            --braun-blue: #2c63b5;
+            --text-main: #111112;
+            --text-technical: #55555d;
+            --desk-surface: #242426;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--desk-surface);
+            background-image: linear-gradient(rgba(255,255,255,0.01) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(255,255,255,0.01) 1px, transparent 1px);
+            background-size: 30px 30px;
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Mono", monospace, sans-serif;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .hifi-chassis {
+            width: 99vw;
+            height: 99vh;
+            background: var(--braun-housing);
+            border: 1px solid rgba(0, 0, 0, 0.3);
+            border-bottom: 2px solid rgba(0, 0, 0, 0.4);
+            border-radius: 4px;
+            display: flex;
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4), 0 30px 90px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.5);
+            overflow: hidden;
+        }
+
+        .control-panel {
+            width: 32%;
+            min-width: 340px;
+            max-width: 440px;
+            height: 100%;
+            padding: 4vh 24px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .panel-divider {
+            width: 2px;
+            height: 100%;
+            background: #9a9a9f;
+            border-left: 1px solid rgba(0,0,0,0.35);
+            border-right: 1px solid rgba(255,255,255,0.4);
+            pointer-events: none;
+        }
+
+        .object-panel {
+            flex: 1;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4vh;
+            background: #dadade; 
+            position: relative;
+        }
+
+        .panel-header { margin-bottom: 3vh; border-bottom: 2px solid var(--text-main); padding-bottom: 10px; }
+        h1 { font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+        p { font-size: 10px; color: var(--text-technical); line-height: 1.4; }
+        
+        .tab-nav { 
+            display: flex; 
+            background: var(--braun-graphite); 
+            padding: 2px; 
+            margin-bottom: 4vh; 
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.4); 
+            border-radius: 2px;
+            border: 1px solid rgba(0,0,0,0.3);
+            gap: 2px;
+        }
+        .tab-button { 
+            flex: 1; background: transparent;
+			padding: 10px 0;
+			cursor: pointer;
+			border: none; 
+            display: flex;
+			align-items: center;
+			justify-content: center;
+			border-radius: 1px;
+        }
+        .tab-button svg { width: 16px; height: 16px; fill: #8e8e93; transition: fill 0.1s; }
+        .tab-button.active { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 3px rgba(0,0,0,0.5); }
+        .tab-button.active svg, .tab-button:hover svg { fill: #ffffff; }
+
+        .pane-content { display: none; flex-direction: column; justify-content: space-between; flex-grow: 1; }
+        .pane-content.active { display: flex; }
+        
+        .slider-stack { display: flex; flex-direction: column; gap: 3.5vh; margin-bottom: 2vh; }
+        .slider-group { display: flex; flex-direction: column; }
+
+        input[type="range"] { 
+            -webkit-appearance: none; appearance: none; width: 100%; height: 4px; background: #73737a; outline: none; border-radius: 1px;
+            border-top: 1px solid rgba(0, 0, 0, 0.4); border-bottom: 1px solid rgba(255, 255, 255, 0.2); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4); 
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none; width: 14px; height: 22px; 
+            background: linear-gradient(#3a3a3c, #1a1a1c); border-radius: 1px; cursor: pointer; border: 1px solid #000;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.15);
+        }
+
+        .action-section {
+            border-top: 1px solid rgba(0,0,0,0.12); padding-top: 3vh;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+        }
+        .active-label { font-size: 9px; font-weight: 700; font-family: monospace; color: var(--text-main); margin-bottom: 8px; text-transform: uppercase; }
+        
+        .concentric-tuner { position: relative; width: 84px; height: 84px; display: flex; align-items: center; justify-content: center; }
+        .concentric-shadow-rim { position: absolute; width: 84px; height: 84px; border-radius: 50%; box-shadow: 0 6px 14px rgba(0,0,0,0.45); z-index: 0; pointer-events: none; }
+        
+        .outer-ring-dial {
+            position: absolute; width: 84px; height: 84px; border-radius: 50%; background: linear-gradient(135deg, #555, #1e1e22);
+            border: 2px solid #000; box-shadow: inset 0 1px 2px rgba(255,255,255,0.2); cursor: ns-resize; z-index: 1;
+        }
+        .outer-ring-dial::after { content: ''; position: absolute; top: 4px; left: 50%; width: 3px; height: 12px; transform: translateX(-50%); border-radius: 1px; background: var(--braun-accent); }
+        .compo-tuner .outer-ring-dial::after { background: var(--braun-blue); }
+
+        .inner-core-button {
+            position: absolute; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(#3a3a3c, var(--braun-dial)); 
+            border: 1px solid #000; box-shadow: 0 2px 5px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1); cursor: pointer; z-index: 2; 
+            display: flex; align-items: center; justify-content: center;
+        }
+        .inner-core-button::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #2a2a2c; box-shadow: inset 0 1px 2px rgba(0,0,0,0.5); }
+        .inner-core-button:active { transform: scale(0.92); box-shadow: inset 0 2px 5px rgba(0,0,0,0.6); }
+
+        .action-text { font-size: 10px; font-weight: 700; font-family: monospace; color: var(--text-technical); text-transform: lowercase; letter-spacing: 0.8px; margin-top: 4px; }
+
+        .button-group { display: flex; justify-content: flex-start; margin-top: 3vh; border-top: 2px solid var(--text-main); padding-top: 2vh; }
+        .btn-save {
+            width: 36px; height: 36px; border-radius: 50%; background: #ffffff; border: 1px solid rgba(0, 0, 0, 0.25);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08); cursor: pointer; display: flex; align-items: center; justify-content: center;
+        }
+        .btn-save:hover { background: #ceced3; }
+        .btn-save svg { width: 14px; height: 14px; fill: var(--text-technical); }
+
+        .canvas-container { width: 100%; height: 100%; max-width: 86vh; max-height: 86vh; aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; }
+        canvas { display: block; width: 100%; height: 100%; background: #ffffff; box-shadow: 0 2px 5px rgba(0,0,0,0.18), 0 10px 15px rgba(0, 0, 0, 0.15), 0 25px 50px rgba(0, 0, 0, 0.22), inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
+    </style>
+</head>
+<body>
+
+    <main class="hifi-chassis">
+        <section class="control-panel">
+            <header class="panel-header">
+                <span class=action-text">c h r o m a t r i x</span>
+				
+                <p>compositor</p>
+				
+            <nav class="tab-nav">
+                <button class="tab-button active" id="tab-composition" onclick="switchPane('composition')">
+                    <svg viewBox="0 0 24 24"><path d="M4 4h10v10H4V4zm6 6h10v10H10V10zM6 6v6h6V6H6zm10 6v6h-6v-6h6z" fill-rule="evenodd"/></svg>
+                </button>
+                <button class="tab-button" id="tab-luminosity" onclick="switchPane('luminosity')">
+                    <svg viewBox="0 0 24 24"><path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zm0-5v3h2V2h-2zm0 17v3h2v-3h-2zM2 12h3v2H2v-2zm17 0h3v2h-3v-2zM5.64 4.22l2.12 2.12-1.42 1.42-2.12-2.12 1.42-1.42zm14.14 14.14l-2.12-2.12 1.42-1.42 2.12 2.12-1.42 1.42zM5.64 19.78l-1.42-1.42 2.12-2.12 1.42 1.42-2.12 2.12zm14.14-14.14l1.42 1.42-2.12 2.12-1.42-1.42 2.12-2.12z"/></svg>
+                </button>
+                <button class="tab-button" id="tab-hue" onclick="switchPane('hue')">
+                    <svg viewBox="0 0 24 24"><path d="M12 2c5.52 0 10 4.48 10 10s-4.48 10-10 10S2 17.52 2 12 6.48 2 12 2zm0 2c-4.42 0-8 3.58-8 8s3.58 8 8 8 8-3.58 8-8-3.58-8-8-8z" fill-rule="evenodd"/></svg>
+                </button>
+                <button class="tab-button" id="tab-saturation" onclick="switchPane('saturation')">
+                    <svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0zM12 5.5L7.76 9.74a6 6 0 1 0 8.49 0z"/></svg>
+                </button>
+                <button class="tab-button" id="tab-noise" onclick="switchPane('noise')">
+                    <svg viewBox="0 0 24 24"><path d="M3 3h2v2H3V3zm4 0h2v2H7V3zm4 0h2v2h-2V3zm4 0h2v2h-2V3zm4 0h2v2h-2V3zM3 7h2v2H3V7zm4 0h2v2H7V7zm4 0h2v2h-2V7zm4 0h2v2h-2V7zm4 0h2v2h-2V7zm-16 4h2v2H3v-2zm4 0h2v2H7v-2zm4 0h2v2h-2v-2zm4 0h2v2h-2v-2zm4 0h2v2h-2v-2zm-16 4h2v2H3v-2zm4 0h2v2H7v-2zm4 0h2v2h-2v-2zm4 0h2v2h-2v-2zm4 0h2v2h-2v-2zm-16 4h2v2H3v-2zm4 0h2v2H7v-2zm4 0h2v2h-2v-2zm4 0h2v2h-2v-2zm4 0h2v2h-2v-2z"/></svg>
+                </button>
+            </nav>
+            
+            <div class="pane-content active" id="pane-composition">
+                <div class="slider-stack">
+                    <div class="slider-group"><input type="range" min="0" max="100" value="30" oninput="pushCompoFaders(0, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="100" value="60" oninput="pushCompoFaders(1, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="100" value="85" oninput="pushCompoFaders(2, this)"></div>
+                </div>
+            </div>
+
+            <div class="pane-content" id="pane-luminosity">
+                <div class="slider-stack">
+                    <div class="slider-group"><input type="range" min="0" max="100" value="93" oninput="syncManualFader(0, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="100" value="71" oninput="syncManualFader(1, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="100" value="44" oninput="syncManualFader(2, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="100" value="18" oninput="syncManualFader(3, this)"></div>
+                </div>
+            </div>
+
+            <div class="pane-content" id="pane-hue">
+                <div class="slider-stack">
+                    <div class="slider-group"><input type="range" min="0" max="360" value="220" oninput="syncManualFader(0, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="360" value="220" oninput="syncManualFader(1, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="360" value="220" oninput="syncManualFader(2, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="360" value="220" oninput="syncManualFader(3, this)"></div>
+                </div>
+            </div>
+
+            <div class="pane-content" id="pane-saturation">
+                <div class="slider-stack">
+                    <div class="slider-group"><input type="range" min="0" max="100" value="50" oninput="syncManualFader(0, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="100" value="50" oninput="syncManualFader(1, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="100" value="50" oninput="syncManualFader(2, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="100" value="50" oninput="syncManualFader(3, this)"></div>
+                </div>
+            </div>
+
+            <div class="pane-content" id="pane-noise">
+                <div class="slider-stack">
+                    <div class="slider-group"><input type="range" min="0" max="100" value="0"  oninput="syncManualFader(0, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="100" value="8"  oninput="syncManualFader(1, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="100" value="15" oninput="syncManualFader(2, this)"></div>
+                    <div class="slider-group"><input type="range" min="0" max="100" value="22" oninput="syncManualFader(3, this)"></div>
+                </div>
+            </div>
+
+            <div class="action-section" id="concentricDeck">
+                <span class="active-label action-text" id="tabLabel">composition</span>
+                <div class="concentric-tuner compo-tuner" id="tunerContainer">
+                    <div class="concentric-shadow-rim"></div>
+                    <div class="outer-ring-dial" id="activeRing"></div>
+                    <button class="inner-core-button" onclick="calculateVariance()"></button>
+                </div>
+                <span class="action-text">variation</span>
+            </div>
+
+            <footer class="button-group">
+                <button class="btn-save" onclick="save()" title="export data asset">
+                    <svg viewBox="0 0 24 24"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>
+                </button>
+            </footer>
+        </section>
+
+        <div class="panel-divider"></div>
+        <section class="object-panel"><div class="canvas-container"><canvas id="canvas"></canvas></div></section>
+    </main>
+
+    <script>
+        const canvasElement = document.getElementById('canvas');
+        const ctx = canvasElement.getContext('2d');
+        
+        let activeTab = 'composition', easingActive = false;
+
+        let matrix = {
+            composition: { current: [30, 60, 85],     		target: [30, 60, 85],     		tuner: 12, seeds: [0,0,0,0] },
+            luminosity:  { current: [93, 71, 44, 18], 		target: [93, 71, 44, 18], 		tuner: 45, seeds: [0,0,0,0] },
+            hue:         { current: [220, 220, 220, 220], 	target: [220, 220, 220, 220], 	tuner: 60, seeds: [0,0,0,0] },
+            saturation:  { current: [50, 50, 50, 50], 		target: [50, 50, 50, 50], 		tuner: 25, seeds: [0,0,0,0] },
+            noise:       { current: [0, 8, 15, 22],   		target: [0, 8, 15, 22],   		tuner: 30, seeds: [0,0,0,0] }
+        };
+
+        function switchPane(tabKey) {
+            activeTab = tabKey;
+            document.querySelectorAll('.tab-button, .pane-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(`tab-${tabKey}`).classList.add('active');
+            document.getElementById(`pane-${tabKey}`).classList.add('active');
+            
+            document.getElementById('tunerContainer').className = `concentric-tuner ${tabKey === 'composition' ? 'compo-tuner' : 'var-tuner'}`;
+            document.getElementById('activeRing').style.transform = `rotate(${(matrix[tabKey].tuner * 2.7) - 135}deg)`;
+            
+            document.getElementById('tabLabel').innerText = tabKey;
+        }
+
+        function pushCompoFaders(idx, el) {
+            let val = parseInt(el.value), vals = matrix.composition.current;
+            vals[idx] = val;
+            if (idx === 0) { vals[1] = Math.max(vals[1], vals[0]); vals[2] = Math.max(vals[2], vals[1]); }
+            if (idx === 1) { vals[0] = Math.min(vals[0], vals[1]); vals[2] = Math.max(vals[2], vals[1]); }
+            if (idx === 2) { vals[1] = Math.min(vals[1], vals[2]); vals[0] = Math.min(vals[0], vals[1]); }
+            matrix.composition.target = [...vals];
+            matrix.composition.ids.forEach((_, i) => document.querySelectorAll('#pane-composition input')[i].value = vals[i]);
+            draw();
+        }
+
+        function syncManualFader(idx, el) {
+            matrix[activeTab].target[idx] = matrix[activeTab].current[idx] = parseInt(el.value);
+            draw();
+        }
+
+        function calculateVariance() {
+            const state = matrix[activeTab];
+            const maxVal = 2.0 + (state.tuner * 0.38);
+            state.seeds = Array.from({length: 4}, () => (Math.random() * (maxVal * 0.15) * 2) - (maxVal * 0.15));
+            state.target = state.current.map(base => Math.max(0, Math.min(activeTab === 'hue' ? 360 : 100, base + (Math.random() * maxVal * 2) - maxVal)));
+            if (activeTab === 'composition') state.target.sort((a, b) => a - b);
+            if (!easingActive) { easingActive = true; animateFaderGlide(); }
+        }
+
+        function animateFaderGlide() {
+            let activeAnimation = false;
+            Object.keys(matrix).forEach(key => {
+                const state = matrix[key];
+                state.target.forEach((tgt, i) => {
+                    let diff = tgt - state.current[i];
+                    if (Math.abs(diff) > 0.1) {
+                        state.current[i] += diff * 0.12;
+                        const inputEl = document.querySelectorAll(`#pane-${key} input`)[i];
+                        if (inputEl) inputEl.value = Math.floor(state.current[i]);
+                        activeAnimation = true;
+                    } else {
+                        state.current[i] = tgt;
+                    }
+                });
+            });
+            draw();
+            if (activeAnimation) requestAnimationFrame(animateFaderGlide); else easingActive = false;
+        }
+
+        let isDragging = false, startY = 0, initialVal = 0;
+        window.addEventListener('mousedown', (e) => {
+            if (e.target.id !== 'activeRing') return;
+            isDragging = true; startY = e.clientY; initialVal = matrix[activeTab].tuner;
+            e.preventDefault();
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            let nextVal = Math.max(0, Math.min(100, initialVal + Math.floor((startY - e.clientY) * 0.5)));
+            matrix[activeTab].tuner = nextVal;
+            document.getElementById('activeRing').style.transform = `rotate(${(nextVal * 2.7) - 135}deg)`;
+            draw();
+        });
+        window.addEventListener('mouseup', () => isDragging = false);
+
+        function resizeCanvas() {
+            const container = canvasElement.parentElement;
+            const size = Math.floor(Math.min(container.clientWidth, container.clientHeight) * window.devicePixelRatio);
+            canvasElement.width = size; canvasElement.height = size;
+            draw();
+        }
+
+        function draw() {
+            const size = canvasElement.width; if (size === 0) return;
+            const pad = size * 0.01; // Updated to 1%
+            const innerSize = size - (pad * 2);
+
+            ctx.shadowColor = "transparent"; ctx.fillStyle = '#fbfbfb'; ctx.fillRect(0, 0, size, size);
+
+            const divisions = [0, ...matrix.composition.current.map(v => v / 100), 1.0];
+
+            for (let i = 0; i < 4; i++) {
+                const yS = Math.floor(pad + (divisions[i] * innerSize));
+                const yE = Math.floor(pad + (divisions[i+1] * innerSize));
+                
+                const l = Math.max(0, Math.min(100, (matrix.luminosity.current[i] + matrix.luminosity.seeds[i])));
+                const h = Math.max(0, Math.min(360, (matrix.hue.current[i] + matrix.hue.seeds[i] * 5)));
+                const s = Math.max(0, Math.min(100, (matrix.saturation.current[i] + matrix.saturation.seeds[i])));
+                const n = Math.max(0, Math.min(100, (matrix.noise.current[i] + matrix.noise.seeds[i])));
+
+                ctx.save();
+                ctx.shadowColor = "rgba(0, 0, 0, 0.16)"; ctx.shadowBlur = size * 0.012; ctx.shadowOffsetY = size * 0.005;
+                ctx.fillStyle = `hsl(${h}, ${s}%, ${l}%)`;
+                
+                ctx.fillRect(pad, yS, innerSize, yE - yS);
+                ctx.restore();
+
+                if (n > 1) {
+                    ctx.save(); 
+                    ctx.beginPath(); 
+                    ctx.rect(pad, yS, innerSize, yE - yS); 
+                    ctx.clip(); 
+
+                    const seed = n + (i * 100); 
+                    const mulberry32 = (a) => () => {
+                        let t = a += 0x6D2B79F5;
+                        t = Math.imul(t ^ t >>> 15, t | 1);
+                        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+                        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+                    };
+                    const random = mulberry32(seed);
+
+                    const baseBarCount = Math.floor(1 + (n * 0.2)); 
+                    let currentX = pad;
+                    while (currentX < pad + innerSize) {
+                        const avgWidth = innerSize / baseBarCount;
+                        const widthVariation = 0.5 + random(); 
+                        const barWidth = Math.min(avgWidth * widthVariation, (pad + innerSize) - currentX);
+                        const opacity = 0.05 + (random() * 0.2);
+                        ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`;
+                        ctx.fillRect(currentX, yS, barWidth, yE - yS);
+                        currentX += barWidth;
+                    }
+                    ctx.restore();
+                }
+            }
+            ctx.shadowColor = "transparent"; ctx.lineWidth = pad * 2; ctx.strokeStyle = '#fbfbfb'; ctx.strokeRect(pad, pad, innerSize, innerSize);
+        }
+
+        function save() {
+            const link = document.createElement('a'); link.download = 'minimal-landscape.png';
+            link.href = canvasElement.toDataURL(); link.click();
+        }
+
+        matrix.composition.ids = ['p1', 'p2', 'p3'];
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+    </script>
+</body>
+</html>
